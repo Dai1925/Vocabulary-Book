@@ -1,0 +1,1 @@
+{"name": "多言語単語帳", "short_name": "単語帳", "start_url": "./", "display": "standalone", "background_color": "#f6f5f1", "theme_color": "#f6f5f1", "icons": [{"src": "icon.png", "sizes": "512x512", "type": "image/png"}]}

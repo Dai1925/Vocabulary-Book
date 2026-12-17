@@ -1,0 +1,682 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="単語帳">
+<meta name="theme-color" content="#f6f5f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#16171a" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="icon.png">
+<title>多言語単語帳</title>
+<meta name="claude:search" content="多言語の単語帳アプリ。ホームに言語ごとの達成率とカラーバーが並び、ランダムに出る単語をタップすると日本語の意味と発音記号（中国語は拼音）が表示され、覚えた単語にチェックを付けて減らしていく。発音記号をタップすると読み上げ、言語や単語の追加・編集・バックアップもできるフラッシュカード式の語彙学習ツール。">
+<style>
+:root{
+  --bg:#f6f5f1;--card:#ffffff;--ink:#1d1d1f;--sub:#6e6e73;--line:#e3e1db;--track:#ecebe6;
+  --ok:#1f9d55;--ok-bg:#e3f4ea;--accent:#2f5bd3;--danger:#c0392b;
+  --r:16px;--shadow:0 1px 2px rgba(0,0,0,.05),0 4px 16px rgba(0,0,0,.05);
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme=light]){--bg:#16171a;--card:#212226;--ink:#f2f2f4;--sub:#9a9aa2;--line:#33343a;--track:#2c2d33;--ok:#3ccf7d;--ok-bg:#1d3a2a;--accent:#7b9cff;--shadow:none}
+}
+:root[data-theme=dark]{--bg:#16171a;--card:#212226;--ink:#f2f2f4;--sub:#9a9aa2;--line:#33343a;--track:#2c2d33;--ok:#3ccf7d;--ok-bg:#1d3a2a;--accent:#7b9cff;--shadow:none}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);
+  font-family:-apple-system,BlinkMacSystemFont,"Hiragino Sans","Hiragino Kaku Gothic ProN","Noto Sans JP",sans-serif;-webkit-text-size-adjust:100%}
+button{font:inherit;color:inherit;border:0;background:none;cursor:pointer}
+input,textarea,select{font:inherit;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+textarea{min-height:120px;resize:vertical}
+.app{max-width:560px;margin:0 auto;min-height:100%;display:flex;flex-direction:column;
+  padding:calc(env(safe-area-inset-top) + 8px) 16px calc(env(safe-area-inset-bottom) + 16px)}
+.hidden{display:none!important}
+header.top{display:flex;align-items:center;gap:8px;min-height:48px}
+header.top h1{font-size:22px;margin:0;flex:1;font-weight:700;letter-spacing:.02em}
+header.top h2{font-size:17px;margin:0;flex:1;text-align:center;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.iconbtn{min-width:44px;height:44px;border-radius:12px;display:flex;align-items:center;justify-content:center;font-size:17px;color:var(--accent)}
+.iconbtn:active{background:var(--track)}
+.list{display:flex;flex-direction:column;gap:12px;margin-top:8px}
+.deck{background:var(--card);border-radius:var(--r);box-shadow:var(--shadow);padding:16px;text-align:left;width:100%;border:1px solid var(--line)}
+.deck:active{transform:scale(.99)}
+.deck .row{display:flex;align-items:baseline;gap:8px}
+.deck .name{font-size:18px;font-weight:700}
+.deck .native{color:var(--sub);font-size:15px;flex:1}
+.deck .native.f-ur{font-size:17px;line-height:1.4}
+.deck .native.f-ar,.deck .native.f-bn,.deck .native.f-hi{font-size:16px}
+.deck .pct{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums}
+.deck .meta{color:var(--sub);font-size:13px;margin-top:8px;font-variant-numeric:tabular-nums}
+.bar{height:10px;background:var(--track);border-radius:99px;overflow:hidden;margin-top:10px}
+.bar>i{display:block;height:100%;border-radius:99px;transition:width .4s ease;min-width:0}
+.homeactions{display:flex;gap:10px;margin-top:18px}
+.btn{flex:1;padding:14px 12px;border-radius:14px;background:var(--card);border:1px solid var(--line);font-weight:600;font-size:15px}
+.btn:active{filter:brightness(.95)}
+.btn.primary{background:var(--accent);color:#fff;border-color:transparent}
+.btn.ok{background:var(--ok-bg);color:var(--ok);border-color:transparent}
+.btn.okon{background:var(--ok);color:#fff;border-color:transparent}
+.btn.danger{color:var(--danger)}
+.note{color:var(--sub);font-size:12.5px;line-height:1.6;margin-top:18px}
+/* study */
+.prog{display:flex;align-items:center;gap:10px;font-size:13px;color:var(--sub);font-variant-numeric:tabular-nums}
+.prog .bar{flex:1;margin:0;height:8px}
+.cardwrap{flex:1;display:flex;flex-direction:column;justify-content:center;padding:16px 0}
+.card{background:var(--card);border-radius:22px;box-shadow:var(--shadow);border:1px solid var(--line);
+  min-height:52vh;padding:28px 22px;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;position:relative;user-select:none;-webkit-user-select:none}
+.card .word{font-size:clamp(30px,9vw,46px);font-weight:700;line-height:1.35;word-break:break-word}
+.card .word.long{font-size:clamp(22px,6.4vw,32px)}
+.card .hint{color:var(--sub);font-size:13px;margin-top:18px}
+.card .badge{position:absolute;top:14px;right:14px;font-size:12px;color:var(--ok);background:var(--ok-bg);padding:4px 10px;border-radius:99px;font-weight:600}
+.reveal{width:100%;margin-top:16px}
+.phon{display:inline-flex;align-items:center;gap:8px;padding:8px 14px;border-radius:99px;background:var(--track);font-size:19px;
+  font-family:"Charis SIL","Doulos SIL","Gentium Plus","Lucida Grande","Arial Unicode MS",-apple-system,sans-serif;direction:ltr}
+.phon:active{filter:brightness(.92)}
+.phon .spk{font-size:15px;opacity:.8}
+.phon.speaking{outline:2px solid var(--accent)}
+.means{list-style:none;padding:0;margin:18px 0 0;text-align:left;display:flex;flex-direction:column;gap:8px}
+.means li{display:flex;gap:10px;font-size:16px;line-height:1.55;padding:10px 12px;background:var(--bg);border-radius:12px}
+.ens{margin-top:14px;text-align:left;border-top:1px dashed var(--line);padding-top:10px}
+.ens .lab{font-size:11.5px;color:var(--sub);letter-spacing:.02em;margin-bottom:4px}
+.ens ul{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:3px}
+.ens li{font-size:14px;line-height:1.5;color:var(--sub)}
+.means li b{color:var(--sub);font-weight:600;min-width:1.2em;font-variant-numeric:tabular-nums}
+.actions{display:flex;gap:10px}
+.actions .btn{padding:16px 10px;font-size:16px}
+.rtl{direction:rtl}
+.f-ur{font-family:"Noto Nastaliq Urdu","Jameel Noori Nastaleeq","Urdu Typesetting","Geeza Pro",serif;line-height:2.1}
+.f-ar{font-family:"Geeza Pro","Noto Naskh Arabic","Arabic Typesetting",serif;line-height:1.7}
+.f-hi{font-family:"Kohinoor Devanagari","Noto Sans Devanagari",sans-serif}
+.f-bn{font-family:"Kohinoor Bangla","Noto Sans Bengali",sans-serif}
+.f-zh{font-family:"PingFang SC","Noto Sans SC","Hiragino Sans GB",sans-serif}
+/* sheet */
+.overlay{position:fixed;inset:0;background:rgba(0,0,0,.35);display:flex;align-items:flex-end;justify-content:center;z-index:20}
+.sheet{background:var(--bg);width:100%;max-width:560px;max-height:92vh;overflow:auto;border-radius:20px 20px 0 0;
+  padding:18px 16px calc(env(safe-area-inset-bottom) + 18px)}
+.sheet h3{margin:0 0 12px;font-size:18px}
+.sheet label{display:block;font-size:13px;color:var(--sub);margin:12px 0 6px}
+.sheet .btns{display:flex;gap:10px;margin-top:16px}
+.menu{display:flex;flex-direction:column;gap:8px}
+.menu .btn{text-align:left}
+.wlist{display:flex;flex-direction:column;gap:6px;margin-top:10px}
+.witem{display:flex;align-items:center;gap:10px;background:var(--card);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.witem .wt{flex:1;min-width:0}
+.witem .ww{font-weight:600;font-size:16px}
+.witem .wm{color:var(--sub);font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chk{width:28px;height:28px;border-radius:50%;border:2px solid var(--line);flex:none;display:flex;align-items:center;justify-content:center;font-size:15px;color:#fff}
+.chk.on{background:var(--ok);border-color:var(--ok)}
+.toast{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 90px);transform:translateX(-50%);background:rgba(30,30,32,.92);color:#fff;
+  padding:10px 16px;border-radius:12px;font-size:14px;z-index:40;max-width:88vw;text-align:center}
+.done{text-align:center;padding:40px 10px}
+.done .big{font-size:56px}
+.swatches{display:flex;gap:8px;flex-wrap:wrap}
+.sw{width:32px;height:32px;border-radius:50%;border:3px solid transparent}
+.sw.on{border-color:var(--ink)}
+</style>
+</head>
+<body>
+<div class="app" id="app">
+  <!-- HOME -->
+  <section id="home">
+    <header class="top"><h1>単語帳</h1><button class="iconbtn" id="homeMenuBtn" aria-label="メニュー">⋯</button></header>
+    <div class="list" id="deckList"></div>
+    <div class="homeactions">
+      <button class="btn" id="addDeckBtn">＋ 言語を追加</button>
+    </div>
+    <p class="note" id="homeNote"></p>
+  </section>
+
+  <!-- STUDY -->
+  <section id="study" class="hidden" style="display:flex;flex-direction:column;flex:1">
+    <header class="top">
+      <button class="iconbtn" id="backBtn" aria-label="戻る">‹ 一覧</button>
+      <h2 id="deckTitle"></h2>
+      <button class="iconbtn" id="deckMenuBtn" aria-label="メニュー">⋯</button>
+    </header>
+    <div class="prog"><span id="progText"></span><div class="bar"><i id="progBar"></i></div><span id="progPct"></span></div>
+    <div class="cardwrap">
+      <div class="card" id="card">
+        <span class="badge hidden" id="badge">✓ 覚えた</span>
+        <div class="word" id="word"></div>
+        <div class="hint" id="hint">タップで意味を表示</div>
+        <div class="reveal hidden" id="reveal">
+          <button class="phon" id="phon"><span id="phonText"></span><span class="spk">🔊</span></button>
+          <ol class="means" id="means"></ol>
+          <div class="ens hidden" id="ens"><div class="lab">英語の語義（辞書データ）</div><ul id="ensList"></ul></div>
+        </div>
+      </div>
+    </div>
+    <div class="actions">
+      <button class="btn ok" id="checkBtn">✓ 覚えた</button>
+      <button class="btn primary" id="nextBtn">次へ →</button>
+    </div>
+  </section>
+</div>
+
+<div class="overlay hidden" id="overlay"><div class="sheet" id="sheet"></div></div>
+
+<script>
+'use strict';
+/* ========= storage ========= */
+const LS = {
+  get(k, d){ try{ const v = localStorage.getItem(k); return v==null ? d : JSON.parse(v); }catch(e){ return d; } },
+  set(k, v){ try{ localStorage.setItem(k, JSON.stringify(v)); cloudSave(); return true; }catch(e){ toast('保存できませんでした（ストレージ）'); return false; } },
+  del(k){ try{ localStorage.removeItem(k); }catch(e){} }
+};
+const K_USER='wl.user', K_DONE='wl.done.', K_AT='wl.savedAt';
+/* optional cloud mirror (works only when opened as a Claude artifact) */
+let CLOUD=null, cloudT=null;
+function cloudSave(){
+  try{ localStorage.setItem(K_AT, String(Date.now())); }catch(e){}
+  if(!CLOUD) return;
+  clearTimeout(cloudT);
+  cloudT=setTimeout(()=>{ try{ CLOUD.doc.set({json:JSON.stringify(backupObj()), at:Date.now()}).catch(()=>{}); }catch(e){} }, 1500);
+}
+async function initCloud(){
+  try{
+    if(!window.claude || !window.claude.use) return;
+    const db=await window.claude.use('db'), user=await window.claude.use('user');
+    if(!db || !user) return;
+    const uid=await user.id(); if(!uid) return;
+    const doc=db.doc('data/users/'+uid+'/main');
+    const snap=await doc.get();
+    CLOUD={doc};
+    const localAt=Number(localStorage.getItem(K_AT)||0);
+    if(snap && snap.exists){
+      const d=snap.data();
+      if(d && d.at>localAt && d.json){ applyBackup(JSON.parse(d.json)); try{ localStorage.setItem(K_AT,String(d.at)); }catch(e){} if(!S.id) renderHome(); else refreshStudy(); }
+      else if(localAt>(d&&d.at||0)) cloudSave();
+    }else if(localAt) cloudSave();
+  }catch(e){ /* stay local-only */ }
+}
+function userData(){
+  const u = LS.get(K_USER, null) || {};
+  u.decks = u.decks || []; u.add = u.add || {}; u.edit = u.edit || {};
+  return u;
+}
+function saveUser(u){ LS.set(K_USER, u); }
+function doneSet(id){ return new Set(LS.get(K_DONE+id, [])); }
+function saveDone(id, set){ LS.set(K_DONE+id, [...set]); }
+
+/* ========= util ========= */
+const $ = s => document.querySelector(s);
+function el(tag, attrs, ...kids){
+  const e = document.createElement(tag);
+  if(attrs) for(const [k,v] of Object.entries(attrs)){
+    if(k==='class') e.className=v; else if(k==='text') e.textContent=v;
+    else if(k.startsWith('on')) e.addEventListener(k.slice(2), v); else if(k==='style') e.setAttribute('style', v);
+    else e.setAttribute(k, v);
+  }
+  for(const c of kids) if(c!=null) e.append(c);
+  return e;
+}
+let toastT;
+function toast(msg){
+  document.querySelectorAll('.toast').forEach(t=>t.remove());
+  const t = el('div',{class:'toast',text:msg}); document.body.append(t);
+  clearTimeout(toastT); toastT=setTimeout(()=>t.remove(), 2600);
+}
+function shuffle(a){ for(let i=a.length-1;i>0;i--){ const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; } return a; }
+function pct(n,t){ return t ? (n/t*100) : 0; }
+function fmtPct(n,t){ const p=pct(n,t); return (p>0&&p<0.1? '<0.1' : p.toFixed(1))+'%'; }
+const PALETTE=['#2f6fde','#e0732c','#1f9d77','#c9406a','#7a55d6','#c8a21b','#2a9bb8','#8a6d4f','#d14b3c','#4d8f2f'];
+const LANGS=[ // for new language form
+  ['en-US','英語'],['zh-CN','中国語（普通話）'],['hi-IN','ヒンディー語'],['ur-PK','ウルドゥー語'],['bn-IN','ベンガル語'],['ar-SA','アラビア語'],
+  ['es-ES','スペイン語'],['fr-FR','フランス語'],['de-DE','ドイツ語'],['it-IT','イタリア語'],['pt-BR','ポルトガル語'],['ru-RU','ロシア語'],
+  ['ko-KR','韓国語'],['fa-IR','ペルシア語'],['tr-TR','トルコ語'],['el-GR','ギリシア語'],['id-ID','インドネシア語'],['vi-VN','ベトナム語'],['th-TH','タイ語'],['he-IL','ヘブライ語'],['ja-JP','日本語'],['','（読み上げなし）']
+];
+
+/* ========= decks ========= */
+let INDEX = [];            // built-in deck meta
+const CACHE = {};          // id -> base items
+async function loadIndex(){
+  const r = await fetch('data/index.json', {cache:'no-cache'}); INDEX = await r.json();
+}
+function allDecks(){
+  const u = userData();
+  return [...INDEX.map(d=>({...d, builtin:true})), ...u.decks.map(d=>({...d, builtin:false}))];
+}
+function deckMeta(id){ return allDecks().find(d=>d.id===id); }
+async function baseItems(d){
+  if(!d.builtin) return [];
+  if(!CACHE[d.id]){
+    const r = await fetch('data/'+d.file); if(!r.ok) throw new Error('load');
+    CACHE[d.id] = await r.json();
+  }
+  return CACHE[d.id];
+}
+async function deckItems(id){
+  const d = deckMeta(id), u = userData();
+  const edits = u.edit[id] || {};
+  const out = []; const seen = new Set();
+  const items = d.builtin ? await baseItems(d) : (d.items||[]);
+  for(const it of items){
+    if(seen.has(it.w)) continue;
+    if(Object.prototype.hasOwnProperty.call(edits, it.w)){
+      const e = edits[it.w]; seen.add(it.w);
+      if(e) { out.push(e); seen.add(e.w); }
+      continue;
+    }
+    seen.add(it.w); out.push(it);
+  }
+  for(const it of (u.add[id]||[])){ if(!seen.has(it.w)){ seen.add(it.w); out.push(it); } }
+  return out;
+}
+function deckCount(d){
+  const u=userData();
+  if(d.builtin){
+    const ed=u.edit[d.id]||{}; let n=d.count;
+    for(const k in ed){ if(ed[k]===null) n--; }
+    return n + (u.add[d.id]||[]).length;
+  }
+  return (d.items||[]).length;
+}
+
+/* ========= home ========= */
+function renderHome(){
+  const list = $('#deckList'); list.replaceChildren();
+  allDecks().forEach((d,i)=>{
+    const total = d.builtin && !CACHE[d.id] ? deckCount(d) : null;
+    const t = total ?? deckCount(d);
+    const done = doneSet(d.id).size;
+    const color = d.color || PALETTE[i%PALETTE.length];
+    const fill = el('i',{style:`width:${Math.min(100,pct(done,t))}%;background:${color}`});
+    list.append(el('button',{class:'deck', onclick:()=>openDeck(d.id)},
+      el('div',{class:'row'}, el('span',{class:'name',text:d.name}), el('span',{class:'native '+fontClass(d.lang||d.tts),text:d.sub||''}), el('span',{class:'pct',text:fmtPct(done,t), style:`color:${color}`})),
+      el('div',{class:'bar'}, fill),
+      el('div',{class:'meta',text:`${done.toLocaleString()} / ${t.toLocaleString()} 語を習得 ・ 残り ${(t-done).toLocaleString()}`})
+    ));
+  });
+  $('#homeNote').textContent = '進捗はこの端末のブラウザに保存されます。機種変更やデータ消去に備えて、右上「⋯」からときどきバックアップしてください。';
+}
+
+/* ========= study ========= */
+const S = {id:null, items:[], done:null, queue:[], cur:null, revealed:false, lastSpoken:null};
+async function openDeck(id){
+  const d = deckMeta(id);
+  try{ S.items = await deckItems(id); }catch(e){ toast('データを読み込めませんでした。通信状態を確認してください'); return; }
+  S.id=id; S.d=d; S.done=doneSet(id); S.queue=[]; S.cur=null;
+  $('#deckTitle').textContent = d.name;
+  $('#home').classList.add('hidden'); $('#study').classList.remove('hidden');
+  history.pushState({deck:id}, '');
+  updateProg(); next();
+}
+function closeDeck(){
+  speechSynthesis && speechSynthesis.cancel && speechSynthesis.cancel();
+  $('#study').classList.add('hidden'); $('#home').classList.remove('hidden'); S.id=null; renderHome();
+}
+function remaining(){ return S.items.filter(it=>!S.done.has(it.w)); }
+function next(){
+  const rem = remaining();
+  if(!rem.length){ showDone(); return; }
+  S.queue = S.queue.filter(w=>!S.done.has(w));
+  if(!S.queue.length){
+    S.queue = shuffle(rem.map(it=>it.w));
+    if(S.cur && S.queue.length>1 && S.queue[0]===S.cur.w) S.queue.push(S.queue.shift());
+  }
+  const w = S.queue.shift();
+  S.cur = S.items.find(it=>it.w===w);
+  renderCard();
+}
+function fontClass(code){
+  const l=(code||'').slice(0,2);
+  return {ur:'f-ur rtl',ar:'f-ar rtl',hi:'f-hi',bn:'f-bn',zh:'f-zh',fa:'f-ar rtl',he:'rtl'}[l]||'';
+}
+function langClass(){ return fontClass(S.d.lang||S.d.tts); }
+function renderCard(){
+  const it=S.cur; S.revealed=false; S.lastSpoken=null;
+  $('#card').classList.remove('hidden');
+  const w=$('#word'); w.textContent=it.w; w.className='word '+langClass()+(it.w.length>14?' long':'');
+  $('#hint').classList.remove('hidden'); $('#hint').textContent='タップで意味を表示'; $('#reveal').classList.add('hidden');
+  $('#phonText').textContent = it.p || '（発音記号なし）';
+  const ol=$('#means'); ol.replaceChildren();
+  (it.m||[]).forEach((m,i)=> ol.append(el('li',null, el('b',{text:(it.m.length>1? (i+1)+'.' : '・')}), el('span',{text:m}))));
+  const ens=$('#ensList'); ens.replaceChildren();
+  (it.e||[]).forEach(x=>ens.append(el('li',{text:'– '+x})));
+  $('#ens').classList.toggle('hidden', !(it.e&&it.e.length));
+  syncCheck();
+  $('#nextBtn').textContent='次へ →'; $('#checkBtn').classList.remove('hidden');
+}
+function reveal(){
+  if(!S.cur || S.revealed) return;
+  S.revealed=true; $('#hint').classList.add('hidden'); $('#reveal').classList.remove('hidden');
+}
+function syncCheck(){
+  const on = S.cur && S.done.has(S.cur.w);
+  const b=$('#checkBtn'); b.className='btn '+(on?'okon':'ok'); b.textContent = on ? '✓ 覚えた（取消）' : '✓ 覚えた';
+  $('#badge').classList.toggle('hidden', !on);
+}
+function toggleCheck(){
+  if(!S.cur) return;
+  if(S.done.has(S.cur.w)) S.done.delete(S.cur.w); else S.done.add(S.cur.w);
+  saveDone(S.id, S.done); syncCheck(); updateProg();
+}
+function updateProg(){
+  const t=S.items.length, n=S.items.filter(it=>S.done.has(it.w)).length;
+  $('#progText').textContent = `${n.toLocaleString()}/${t.toLocaleString()}`;
+  $('#progPct').textContent = fmtPct(n,t);
+  const idx = allDecks().findIndex(d=>d.id===S.id);
+  $('#progBar').style.width = Math.min(100,pct(n,t))+'%';
+  $('#progBar').style.background = S.d.color || PALETTE[idx%PALETTE.length];
+}
+function showDone(){
+  S.cur=null;
+  const w=$('#word'); w.className='word'; w.textContent='🎉';
+  $('#hint').classList.remove('hidden'); $('#hint').textContent='';
+  if(!S.items.length){
+    w.textContent='📝';
+    $('#hint').replaceChildren(el('div',{text:'まだ単語がありません', style:'font-size:18px;font-weight:700;color:var(--ink)'}),
+      el('div',{text:'右上「⋯」の「単語を追加」または「まとめて追加」から登録してください。', style:'margin-top:8px'}));
+  }else{
+    $('#hint').replaceChildren(el('div',{text:'すべての単語を覚えました！', style:'font-size:18px;font-weight:700;color:var(--ink)'}),
+      el('div',{text:'右上「⋯」から一覧で見直したり、進捗をリセットできます。', style:'margin-top:8px'}));
+  }
+  $('#reveal').classList.add('hidden'); $('#badge').classList.add('hidden');
+  $('#checkBtn').classList.add('hidden'); $('#nextBtn').textContent='一覧に戻る';
+}
+
+/* ========= speech ========= */
+let VOICES=[];
+function loadVoices(){ try{ VOICES = speechSynthesis.getVoices() || []; }catch(e){ VOICES=[]; } }
+if('speechSynthesis' in window){ loadVoices(); speechSynthesis.onvoiceschanged = loadVoices; }
+function findVoice(lang){
+  if(!lang) return null;
+  const L=lang.toLowerCase().replace('_','-'), base=L.split('-')[0];
+  const norm=v=>v.lang.toLowerCase().replace('_','-');
+  return VOICES.find(v=>norm(v)===L) || VOICES.find(v=>norm(v).split('-')[0]===base) || null;
+}
+function speakItem(it){
+  if(!('speechSynthesis' in window)){ toast('この端末では読み上げが使えません'); return; }
+  loadVoices();
+  const lang = S.d.tts || S.d.lang || '';
+  if(!lang){ toast('この言語は読み上げ設定がありません'); return; }
+  let text = it.w, useLang = lang, v = findVoice(lang), approx=false;
+  if(!v && it.s && S.d.ttsAlt){ // e.g. Urdu → Hindi voice reading a Devanagari transcription
+    const v2 = findVoice(S.d.ttsAlt);
+    if(v2){ v=v2; text=it.s; useLang=S.d.ttsAlt; approx=true; }
+  }
+  if(!v && VOICES.length){
+    toast(`この端末に${S.d.name}の音声が見つかりません（設定＞アクセシビリティ＞読み上げコンテンツ＞声 で追加できる場合があります）`);
+  }
+  speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = useLang; if(v) u.voice=v;
+  const again = S.lastSpoken===it.w; S.lastSpoken=it.w;
+  u.rate = again ? 0.55 : 0.9;
+  const p=$('#phon'); p.classList.add('speaking');
+  u.onend = u.onerror = ()=>p.classList.remove('speaking');
+  speechSynthesis.speak(u);
+  if(approx && !again) toast('ヒンディー語の音声で代用して読み上げています');
+}
+
+/* ========= sheets ========= */
+function openSheet(build){
+  const sh=$('#sheet'); sh.replaceChildren(); build(sh);
+  $('#overlay').classList.remove('hidden');
+}
+function ask(msg, okText, onOk){
+  openSheet(sh=>{
+    sh.append(el('h3',{text:'確認'}), el('p',{text:msg,style:'line-height:1.6'}),
+      el('div',{class:'btns'}, el('button',{class:'btn',text:'キャンセル',onclick:closeSheet}),
+        el('button',{class:'btn danger',text:okText||'OK',onclick:()=>{ closeSheet(); onOk(); }})));
+  });
+}
+function closeSheet(){ $('#overlay').classList.add('hidden'); $('#sheet').replaceChildren(); }
+$('#overlay').addEventListener('click', e=>{ if(e.target.id==='overlay') closeSheet(); });
+
+function parseMeanings(s){ return s.split(/\s*(?:\n|；|;|\s\/\s)\s*/).map(x=>x.trim()).filter(Boolean); }
+
+function itemForm(sh, deck, item, onSave){
+  const w=el('input',{value:item?item.w:'', placeholder:'例：serendipity', autocapitalize:'off', autocomplete:'off'});
+  const p=el('input',{value:item?(item.p||''):'', placeholder:'例：/ˌsɛɹənˈdɪpɪti/', autocapitalize:'off', autocomplete:'off'});
+  const m=el('textarea',{placeholder:'1行に1つずつ（複数の意味は改行で）'}); m.value = item ? (item.m||[]).join('\n') : '';
+  const s=el('input',{value:item?(item.s||''):'', placeholder:'任意', autocapitalize:'off'});
+  const en=el('textarea',{placeholder:'任意（1行に1つ）',style:'min-height:70px'}); en.value=item?(item.e||[]).join('\n'):'';
+  sh.append(el('h3',{text:item?'単語を編集':'単語を追加'}),
+    el('label',{text:'単語'}), w,
+    el('label',{text:deck.phon||'発音記号'}), p,
+    el('label',{text:'意味（日本語）'}), m,
+    el('label',{text:'英語の語義（任意）'}), en);
+  if(deck.ttsAlt) sh.append(el('label',{text:'読み上げ用の別表記（任意）'}), s);
+  const btns=el('div',{class:'btns'});
+  btns.append(el('button',{class:'btn',text:'キャンセル',onclick:closeSheet}),
+    el('button',{class:'btn primary',text:'保存',onclick:()=>{
+      const nw=w.value.trim(); if(!nw){ toast('単語を入力してください'); return; }
+      const it={w:nw, p:p.value.trim(), m:parseMeanings(m.value)};
+      if(s.value.trim()) it.s=s.value.trim();
+      const ev=en.value.split('\n').map(x=>x.trim()).filter(Boolean); if(ev.length) it.e=ev;
+      onSave(it); closeSheet();
+    }}));
+  sh.append(btns);
+  if(!item) setTimeout(()=>w.focus(),50);
+}
+
+function saveItem(deckId, oldW, it){
+  const u=userData(), d=deckMeta(deckId);
+  if(d.builtin){
+    const baseHas = (CACHE[deckId]||[]).some(x=>x.w===(oldW||it.w));
+    if(oldW && baseHas){ u.edit[deckId]=u.edit[deckId]||{}; u.edit[deckId][oldW]=it; }
+    else{
+      u.add[deckId]=(u.add[deckId]||[]).filter(x=>x.w!==oldW && x.w!==it.w); u.add[deckId].push(it);
+    }
+  }else{
+    const ud=u.decks.find(x=>x.id===deckId);
+    const i=ud.items.findIndex(x=>x.w===(oldW||it.w));
+    if(i>=0) ud.items[i]=it; else ud.items.push(it);
+  }
+  saveUser(u);
+  if(oldW && oldW!==it.w){ const ds=doneSet(deckId); if(ds.has(oldW)){ ds.delete(oldW); ds.add(it.w); saveDone(deckId,ds);} }
+}
+function deleteItem(deckId, w){
+  const u=userData(), d=deckMeta(deckId);
+  if(d.builtin){
+    if((CACHE[deckId]||[]).some(x=>x.w===w)){ u.edit[deckId]=u.edit[deckId]||{}; u.edit[deckId][w]=null; }
+    u.add[deckId]=(u.add[deckId]||[]).filter(x=>x.w!==w);
+  }else{
+    const ud=u.decks.find(x=>x.id===deckId); ud.items=ud.items.filter(x=>x.w!==w);
+  }
+  saveUser(u); const ds=doneSet(deckId); if(ds.delete(w)) saveDone(deckId,ds);
+}
+async function refreshStudy(){
+  if(!S.id) return;
+  S.items = await deckItems(S.id); S.done=doneSet(S.id);
+  if(S.cur){ const c=S.items.find(x=>x.w===S.cur.w); if(c){ S.cur=c; const r=S.revealed; renderCard(); if(r) reveal(); } else next(); }
+  else next();
+  updateProg();
+}
+
+function deckMenu(){
+  const d=S.d;
+  openSheet(sh=>{
+    sh.append(el('h3',{text:d.name}));
+    const m=el('div',{class:'menu'});
+    if(S.cur) m.append(el('button',{class:'btn',text:'✎ この単語を編集',onclick:()=>{ const old=S.cur.w;
+      openSheet(s=>itemForm(s,d,S.cur,it=>{ saveItem(d.id,old,it); refreshStudy(); toast('保存しました'); })); }}));
+    m.append(
+      el('button',{class:'btn',text:'＋ 単語を追加',onclick:()=>openSheet(s=>itemForm(s,d,null,it=>{ saveItem(d.id,null,it); refreshStudy(); toast('追加しました'); }))}),
+      el('button',{class:'btn',text:'⇣ まとめて追加（貼り付け）',onclick:()=>bulkSheet(d)}),
+      el('button',{class:'btn',text:'☰ 単語一覧・検索・チェック修正',onclick:()=>wordList(d)}),
+      el('button',{class:'btn danger',text:'↺ この言語の進捗をリセット',onclick:()=>{
+        ask(`「${d.name}」のチェックをすべて外します。よろしいですか？`,'リセット',()=>{ LS.del(K_DONE+d.id); cloudSave(); S.done=new Set(); S.queue=[]; updateProg(); next(); toast('リセットしました'); });
+      }})
+    );
+    if(!d.builtin) m.append(el('button',{class:'btn danger',text:'🗑 この言語を削除',onclick:()=>{
+      ask(`「${d.name}」と単語・進捗をすべて削除します。元に戻せません。`,'削除',()=>{ const u=userData(); u.decks=u.decks.filter(x=>x.id!==d.id); saveUser(u); LS.del(K_DONE+d.id); cloudSave(); history.back(); });
+    }}));
+    m.append(el('button',{class:'btn',text:'閉じる',onclick:closeSheet}));
+    sh.append(m);
+  });
+}
+
+function bulkSheet(d){
+  openSheet(sh=>{
+    const ta=el('textarea',{placeholder:'apple\t/ˈæpəl/\tりんご；（俗）ニューヨーク市', style:'min-height:180px'});
+    sh.append(el('h3',{text:'まとめて追加'}),
+      el('p',{class:'note',style:'margin-top:0',text:'1行に1語。「単語 ⇥ 発音記号 ⇥ 意味」の順にタブで区切ります（タブの代わりに「 | 」でも可）。複数の意味は「；」で区切ります。同じ単語がすでにある場合は上書きします。'}),
+      ta,
+      el('div',{class:'btns'}, el('button',{class:'btn',text:'キャンセル',onclick:closeSheet}),
+        el('button',{class:'btn primary',text:'追加',onclick:()=>{
+          let n=0, bad=0;
+          for(const line of ta.value.split('\n')){
+            if(!line.trim()) continue;
+            const c=line.includes('\t')? line.split('\t') : line.split(/\s*\|\s*/);
+            if(!c[0] || !c[0].trim()){ bad++; continue; }
+            const it={w:c[0].trim(), p:(c[1]||'').trim(), m:parseMeanings(c.slice(2).join('；'))};
+            if(c[3] && d.ttsAlt){ it.m=parseMeanings(c[2]||''); it.s=c[3].trim(); }
+            const exists = S.items.some(x=>x.w===it.w);
+            saveItem(d.id, exists? it.w : null, it); n++;
+          }
+          closeSheet(); refreshStudy(); toast(`${n}語を追加しました`+(bad?`（${bad}行は読み取れず）`:''));
+        }})));
+  });
+}
+
+function wordList(d){
+  openSheet(sh=>{
+    const q=el('input',{placeholder:'検索（単語・意味）', autocapitalize:'off'});
+    const filt=el('select',null, el('option',{value:'all',text:'すべて'}), el('option',{value:'done',text:'覚えた単語'}), el('option',{value:'todo',text:'未習得'}));
+    const box=el('div',{class:'wlist'}); const more=el('button',{class:'btn',text:'さらに表示'});
+    let limit=100;
+    function draw(){
+      box.replaceChildren();
+      const s=q.value.trim().toLowerCase(), f=filt.value;
+      const res=S.items.filter(it=>(f==='all'||(f==='done')===S.done.has(it.w)) && (!s || it.w.toLowerCase().includes(s) || (it.m||[]).join(' ').includes(s)));
+      res.slice(0,limit).forEach(it=>{
+        const on=S.done.has(it.w);
+        const c=el('button',{class:'chk'+(on?' on':''),text:on?'✓':'',onclick:()=>{ if(S.done.has(it.w)) S.done.delete(it.w); else S.done.add(it.w); saveDone(d.id,S.done); updateProg(); syncCheck(); draw(); }});
+        box.append(el('div',{class:'witem'}, c,
+          el('div',{class:'wt'}, el('div',{class:'ww '+langClass(),text:it.w}), el('div',{class:'wm',text:(it.p?it.p+'  ':'')+(it.m||[]).join('；')})),
+          el('button',{class:'iconbtn',text:'✎',onclick:()=>{ const old=it.w; openSheet(s2=>{ itemForm(s2,d,it,ni=>{ saveItem(d.id,old,ni); refreshStudy().then(()=>wordList(d)); });
+              s2.append(el('button',{class:'btn danger',style:'width:100%;margin-top:10px',text:'この単語を削除',onclick:()=>{ ask(`「${old}」を削除しますか？`,'削除',()=>{ deleteItem(d.id,old); refreshStudy().then(()=>wordList(d)); }); }})); }); }})
+        ));
+      });
+      more.classList.toggle('hidden', res.length<=limit);
+      cnt.textContent=`${res.length.toLocaleString()}件`;
+    }
+    const cnt=el('div',{class:'note',style:'margin:8px 0 0'});
+    q.addEventListener('input',()=>{limit=100;draw();}); filt.addEventListener('change',()=>{limit=100;draw();});
+    more.addEventListener('click',()=>{limit+=200;draw();});
+    sh.append(el('div',{style:'display:flex;align-items:center;gap:8px'}, el('h3',{text:'単語一覧',style:'flex:1;margin:0'}), el('button',{class:'iconbtn',text:'閉じる',onclick:closeSheet})),
+      el('div',{style:'display:flex;gap:8px;margin-top:10px'}, q, el('div',{style:'width:130px;flex:none'},filt)), cnt, box, more);
+    draw();
+  });
+}
+
+function addDeckSheet(){
+  openSheet(sh=>{
+    const name=el('input',{placeholder:'例：スペイン語'}), sub=el('input',{placeholder:'例：Español（任意）'});
+    const tts=el('select'); LANGS.forEach(([c,n])=>tts.append(el('option',{value:c,text:n+(c?`（${c}）`:'')})));
+    const custom=el('input',{placeholder:'一覧にない場合の言語コード（例：sw-KE）', autocapitalize:'off'});
+    const phon=el('input',{value:'発音記号（IPA）'});
+    let color=PALETTE[(allDecks().length)%PALETTE.length];
+    const sws=el('div',{class:'swatches'});
+    PALETTE.forEach(c=>{ const b=el('button',{class:'sw'+(c===color?' on':''),style:`background:${c}`,onclick:()=>{color=c; sws.querySelectorAll('.sw').forEach(x=>x.classList.remove('on')); b.classList.add('on');}}); sws.append(b); });
+    sh.append(el('h3',{text:'言語を追加'}),
+      el('label',{text:'名前'}), name, el('label',{text:'原語での名前など'}), sub,
+      el('label',{text:'読み上げに使う言語'}), tts, custom,
+      el('label',{text:'発音欄の名前'}), phon,
+      el('label',{text:'バーの色'}), sws,
+      el('div',{class:'btns'}, el('button',{class:'btn',text:'キャンセル',onclick:closeSheet}),
+        el('button',{class:'btn primary',text:'作成',onclick:()=>{
+          const n=name.value.trim(); if(!n){ toast('名前を入力してください'); return; }
+          const code=custom.value.trim()||tts.value;
+          const u=userData(); const id='u'+Date.now().toString(36);
+          const rtl=/^(ar|ur|fa|he|ps|ug|yi)/.test(code);
+          u.decks.push({id,name:n,sub:sub.value.trim(),tts:code,lang:code,phon:phon.value.trim()||'発音記号',color,dir:rtl?'rtl':'ltr',items:[]});
+          saveUser(u); closeSheet(); renderHome(); openDeck(id).then(()=>setTimeout(()=>bulkSheet(deckMeta(id)),200));
+        }})));
+  });
+}
+
+function homeMenu(){
+  openSheet(sh=>{
+    sh.append(el('h3',{text:'メニュー'}));
+    sh.append(el('div',{class:'menu'},
+      el('button',{class:'btn',text:'⇪ バックアップを書き出す',onclick:exportBackup}),
+      el('button',{class:'btn',text:'⇩ バックアップから復元',onclick:importBackup}),
+      el('button',{class:'btn',text:'🔊 この端末の読み上げ音声を確認',onclick:voiceCheck}),
+      el('button',{class:'btn',text:'閉じる',onclick:closeSheet})));
+    sh.append(el('p',{class:'note',text:'バックアップには、チェックの状態・追加した言語と単語・編集内容がすべて含まれます。'}));
+  });
+}
+function backupObj(){
+  const done={};
+  for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k && k.startsWith(K_DONE)) done[k.slice(K_DONE.length)]=LS.get(k,[]); }
+  return {app:'tangocho', v:1, at:new Date().toISOString(), user:userData(), done};
+}
+function exportBackup(){
+  const json=JSON.stringify(backupObj());
+  const name='tangocho-backup-'+new Date().toLocaleDateString('sv')+'.json';
+  openSheet(sh=>{
+    const ta=el('textarea',{readonly:'readonly',style:'min-height:140px;font-size:12px'}); ta.value=json;
+    sh.append(el('h3',{text:'バックアップを書き出す'}),
+      el('p',{class:'note',style:'margin-top:0',text:'下の内容をコピーしてメモ等に保存するか、ファイルとして保存してください。復元時はこの内容を貼り付けます。'}), ta,
+      el('div',{class:'btns'},
+        el('button',{class:'btn',text:'コピー',onclick:()=>{ try{ navigator.clipboard.writeText(json).then(()=>toast('コピーしました'),()=>{ ta.select(); toast('選択しました。長押しでコピーしてください'); }); }catch(e){ ta.select(); } }}),
+        el('button',{class:'btn',text:'ファイルに保存',onclick:()=>{
+          try{ const file=new File([json],name,{type:'application/json'});
+            if(navigator.canShare && navigator.canShare({files:[file]})){ navigator.share({files:[file]}).catch(()=>{}); return; } }catch(e){}
+          try{ const a=el('a',{href:URL.createObjectURL(new Blob([json],{type:'application/json'})),download:name}); document.body.append(a); a.click(); a.remove(); }
+          catch(e){ toast('この環境ではファイル保存できません。コピーを使ってください'); }
+        }})),
+      el('button',{class:'btn',style:'width:100%;margin-top:10px',text:'閉じる',onclick:closeSheet}));
+  });
+}
+function applyBackup(o){
+  const ks=[]; for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.startsWith(K_DONE)) ks.push(k); }
+  ks.forEach(k=>{ try{ localStorage.removeItem(k); }catch(e){} });
+  try{ localStorage.setItem(K_USER, JSON.stringify(o.user||{})); for(const id in (o.done||{})) localStorage.setItem(K_DONE+id, JSON.stringify(o.done[id])); }catch(e){}
+}
+function importBackup(){
+  openSheet(sh=>{
+    const f=el('input',{type:'file',accept:'application/json,.json,text/plain'});
+    const ta=el('textarea',{placeholder:'またはバックアップの中身を貼り付け'});
+    sh.append(el('h3',{text:'バックアップから復元'}), el('p',{class:'note',style:'margin-top:0',text:'現在の進捗・追加データは、バックアップの内容で置き換わります。'}), f, el('div',{style:'height:10px'}), ta,
+      el('div',{class:'btns'}, el('button',{class:'btn',text:'キャンセル',onclick:closeSheet}),
+        el('button',{class:'btn primary',text:'復元',onclick:async()=>{
+          let txt=ta.value.trim();
+          if(!txt && f.files[0]) txt=await f.files[0].text();
+          try{
+            const o=JSON.parse(txt); if(o.app!=='tangocho') throw 0;
+            applyBackup(o); cloudSave();
+            closeSheet(); renderHome(); toast('復元しました');
+          }catch(e){ toast('バックアップの形式が正しくありません'); }
+        }})));
+  });
+}
+function voiceCheck(){
+  loadVoices();
+  openSheet(sh=>{
+    sh.append(el('h3',{text:'読み上げ音声'}));
+    const want=[['英語','en'],['中国語','zh'],['ヒンディー語','hi'],['ウルドゥー語','ur'],['ベンガル語','bn'],['アラビア語','ar']];
+    allDecks().filter(d=>!d.builtin && d.tts).forEach(d=>want.push([d.name,d.tts.split('-')[0]]));
+    const box=el('div',{class:'wlist'});
+    for(const [n,c] of want){
+      const v=findVoice(c);
+      box.append(el('div',{class:'witem'}, el('div',{class:'wt'}, el('div',{class:'ww',text:n}), el('div',{class:'wm',text: v? `${v.name}（${v.lang}）` : (c==='ur' && findVoice('hi') ? '専用音声なし → ヒンディー語音声で代用' : '音声が見つかりません')})), el('span',{text:v?'✓':'—'})));
+    }
+    sh.append(box, el('p',{class:'note',text:'音声が見つからない言語は、iPhoneの「設定 ＞ アクセシビリティ ＞ 読み上げコンテンツ ＞ 声」で追加できる場合があります（アプリ内ブラウザでは一部の音声が使えないことがあります）。'}),
+      el('button',{class:'btn',style:'width:100%',text:'閉じる',onclick:closeSheet}));
+  });
+}
+
+/* ========= events ========= */
+$('#card').addEventListener('click', e=>{ if(e.target.closest('#phon')) return; reveal(); });
+$('#phon').addEventListener('click', e=>{ e.stopPropagation(); if(S.cur) speakItem(S.cur); });
+$('#checkBtn').addEventListener('click', toggleCheck);
+$('#nextBtn').addEventListener('click', ()=>{ if(!S.cur){ history.back(); return; } next(); });
+$('#backBtn').addEventListener('click', ()=>history.back());
+$('#deckMenuBtn').addEventListener('click', deckMenu);
+$('#homeMenuBtn').addEventListener('click', homeMenu);
+$('#addDeckBtn').addEventListener('click', addDeckSheet);
+window.addEventListener('popstate', ()=>{ closeSheet(); if(S.id) closeDeck(); });
+
+(async function init(){
+  try{ await loadIndex(); }catch(e){ $('#deckList').append(el('p',{class:'note',text:'データを読み込めませんでした。'})); }
+  renderHome();
+  if(navigator.storage && navigator.storage.persist) navigator.storage.persist().catch(()=>{});
+  initCloud();
+})();
+</script>
+</body>
+</html>

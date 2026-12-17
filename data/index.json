@@ -1,0 +1,82 @@
+[
+ {
+  "id": "en",
+  "name": "英語（単語）",
+  "sub": "English",
+  "file": "en_words.json",
+  "lang": "en",
+  "tts": "en-US",
+  "phon": "発音記号（IPA）",
+  "color": "#2f6fde",
+  "count": 7000
+ },
+ {
+  "id": "en_idioms",
+  "name": "英語（イディオム）",
+  "sub": "English idioms",
+  "file": "en_idioms.json",
+  "lang": "en",
+  "tts": "en-US",
+  "phon": "発音記号（IPA）",
+  "color": "#5a8fe8",
+  "count": 3001
+ },
+ {
+  "id": "ur",
+  "name": "ウルドゥー語",
+  "sub": "اردو",
+  "file": "ur.json",
+  "lang": "ur",
+  "tts": "ur-PK",
+  "ttsAlt": "hi-IN",
+  "phon": "発音記号（IPA）",
+  "color": "#1f9d77",
+  "dir": "rtl",
+  "count": 2001
+ },
+ {
+  "id": "hi",
+  "name": "ヒンディー語",
+  "sub": "हिन्दी",
+  "file": "hi.json",
+  "lang": "hi",
+  "tts": "hi-IN",
+  "phon": "発音記号（IPA）",
+  "color": "#e0732c",
+  "count": 2010
+ },
+ {
+  "id": "zh",
+  "name": "中国語",
+  "sub": "中文",
+  "file": "zh.json",
+  "lang": "zh",
+  "tts": "zh-CN",
+  "phon": "拼音",
+  "color": "#c9406a",
+  "count": 2000
+ },
+ {
+  "id": "bn",
+  "name": "ベンガル語",
+  "sub": "বাংলা",
+  "file": "bn.json",
+  "lang": "bn",
+  "tts": "bn-IN",
+  "phon": "発音記号（IPA）",
+  "color": "#7a55d6",
+  "count": 1528
+ },
+ {
+  "id": "ar",
+  "name": "アラビア語",
+  "sub": "العربية",
+  "file": "ar.json",
+  "lang": "ar",
+  "tts": "ar-SA",
+  "phon": "発音記号（IPA）",
+  "color": "#c8a21b",
+  "dir": "rtl",
+  "count": 1504
+ }
+]
